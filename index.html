@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <title>Tài Xỉu Web</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: radial-gradient(circle at top, #1a0033, #000010);
+      color: #fff;
+      margin: 0;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .screen { display: none; text-align: center; }
+    .active { display: block; }
+    .container {
+      background: rgba(20, 0, 40, 0.95);
+      padding: 20px;
+      border-radius: 15px;
+      box-shadow: 0 0 20px #ff00ff77;
+      width: 350px;
+    }
+    input, button {
+      display: block;
+      margin: 10px auto;
+      padding: 10px;
+      border-radius: 10px;
+      border: none;
+      font-size: 16px;
+      width: 80%;
+    }
+    button {
+      background: linear-gradient(90deg, #ff00cc, #3333ff);
+      color: #fff;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+    button:hover { transform: scale(1.05); }
+    .bet-buttons button { width: 40%; display: inline-block; }
+    .menu button { width: 90%; margin: 5px auto; }
+    .dice { font-size: 40px; margin: 10px; }
+    .result { font-size: 20px; margin-top: 10px; font-weight: bold; }
+    .highlight { color: #ffcc00; }
+  </style>
+</head>
+<body>
+  <div id="login-screen" class="screen active">
+    <div class="container">
+      <h2>Đăng nhập / Đăng ký</h2>
+      <input id="username" placeholder="Tên đăng nhập">
+      <input id="password" type="password" placeholder="Mật khẩu">
+      <button onclick="login()">Đăng nhập</button>
+      <button onclick="register()">Đăng ký</button>
+    </div>
+  </div>
+
+  <div id="game-screen" class="screen">
+    <div class="container">
+      <h2>🎲 Game Tài Xỉu</h2>
+      <p>Số dư: <span id="balance">200000</span> VNĐ</p>
+      <div class="bet-buttons">
+        <button onclick="setBet('Tài')">Cược Tài</button>
+        <button onclick="setBet('Xỉu')">Cược Xỉu</button>
+      </div>
+      <input id="bet-amount" type="number" placeholder="Nhập số tiền cược">
+      <button onclick="rollDice()">Lắc Xúc Xắc</button>
+      <div id="dice-area"></div>
+      <div id="result" class="result"></div>
+      <button onclick="switchScreen('menu-screen')">Menu</button>
+    </div>
+  </div>
+
+  <div id="menu-screen" class="screen">
+    <div class="container menu">
+      <h2>Menu</h2>
+      <button onclick="switchScreen('deposit-screen')">Nạp tiền</button>
+      <button onclick="switchScreen('withdraw-screen')">Rút tiền</button>
+      <button onclick="switchScreen('account-screen')">Tài Khoản</button>
+      <button onclick="logout()">Đăng xuất</button>
+      <button onclick="switchScreen('game-screen')">Quay lại</button>
+    </div>
+  </div>
+
+  <!-- Màn hình Tài Khoản -->
+  <div id="account-screen" class="screen">
+    <div class="container">
+      <h2>Tài Khoản</h2>
+      <button onclick="switchScreen('history-deposit')">Lịch sử Nạp</button>
+      <button onclick="switchScreen('history-withdraw')">Lịch sử Rút</button>
+      <button onclick="switchScreen('change-pass')">Thay đổi mật khẩu</button>
+      <button onclick="switchScreen('menu-screen')">Quay lại</button>
+    </div>
+  </div>
+
+  <div id="history-deposit" class="screen">
+    <div class="container">
+      <h2>Lịch sử Nạp</h2>
+      <ul id="deposit-list"></ul>
+      <button onclick="switchScreen('account-screen')">Quay lại</button>
+    </div>
+  </div>
+
+  <div id="history-withdraw" class="screen">
+    <div class="container">
+      <h2>Lịch sử Rút</h2>
+      <ul id="withdraw-list"></ul>
+      <button onclick="switchScreen('account-screen')">Quay lại</button>
+    </div>
+  </div>
+
+  <div id="change-pass" class="screen">
+    <div class="container">
+      <h2>Thay đổi mật khẩu</h2>
+      <input id="old-pass" type="password" placeholder="Mật khẩu hiện tại">
+      <input id="new-pass" type="password" placeholder="Mật khẩu mới">
+      <input id="re-pass" type="password" placeholder="Nhập lại mật khẩu">
+      <button onclick="changePassword()">Thay đổi</button>
+      <div id="pass-msg"></div>
+    </div>
+  </div>
+
+  <div id="deposit-screen" class="screen">
+    <div class="container">
+      <h2>Nạp tiền</h2>
+      <input id="deposit" type="number" placeholder="Số tiền nạp">
+      <button onclick="deposit()">Xác nhận</button>
+      <button onclick="switchScreen('menu-screen')">Quay lại</button>
+    </div>
+  </div>
+
+  <div id="withdraw-screen" class="screen">
+    <div class="container">
+      <h2>Rút tiền</h2>
+      <input id="withdraw" type="number" placeholder="Số tiền rút">
+      <button onclick="withdraw()">Xác nhận</button>
+      <button onclick="switchScreen('menu-screen')">Quay lại</button>
+    </div>
+  </div>
+
+  <script>
+    // --- Reset dữ liệu cũ nếu sai cấu trúc ---
+    let accounts;
+    try {
+      accounts = JSON.parse(localStorage.getItem("accounts")) || {};
+      for (let u in accounts) {
+        if (!accounts[u].pass) throw "invalid";
+      }
+    } catch (e) {
+      accounts = {};
+      localStorage.setItem("accounts", JSON.stringify(accounts));
+    }
+
+    let balance=0,currentUser="",lastGame=null,depositValue=0;
+
+    function saveData(){
+      localStorage.setItem("accounts",JSON.stringify(accounts));
+      if(currentUser)localStorage.setItem("balance_"+currentUser,balance);
+    }
+
+    function switchScreen(id){
+      document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      if(id==='history-deposit')showHistory('deposit');
+      if(id==='history-withdraw')showHistory('withdraw');
+    }
+
+    function login(){
+      const u=document.getElementById("username").value.trim();
+      const p=document.getElementById("password").value.trim();
+      if(!u||!p)return alert("Vui lòng nhập đủ!");
+      if(!accounts[u])return alert("Tài khoản chưa tồn tại!");
+      if(accounts[u].pass!==p)return alert("Sai mật khẩu!");
+      currentUser=u;
+      balance=parseInt(localStorage.getItem("balance_"+u))||200000;
+      switchScreen("game-screen");
+      updateAccountInfo();
+    }
+
+    function register(){
+      const u=document.getElementById("username").value.trim();
+      const p=document.getElementById("password").value.trim();
+      if(!u||!p)return alert("Nhập đủ thông tin!");
+      if(accounts[u])return alert("Tên đăng nhập đã tồn tại!");
+      accounts[u]={pass:p,deposits:[],withdraws:[]};
+      currentUser=u;
+      balance=200000;
+      saveData();
+      alert("Đăng ký thành công!");
+      switchScreen("game-screen");
+      updateAccountInfo();
+    }
+
+    function logout(){
+      currentUser="";
+      switchScreen("login-screen");
+    }
+
+    function updateAccountInfo(){
+      document.getElementById("balance").innerText=balance;
+    }
+
+    function setBet(type){ lastGame={bet:type}; alert("Bạn đã chọn: "+type); }
+
+    function rollDice(){
+      if(!lastGame)return alert("Chọn Tài hoặc Xỉu!");
+      let bet=parseInt(document.getElementById("bet-amount").value);
+      if(!bet||bet<=0)return alert("Nhập số tiền cược!");
+      if(bet>balance)return alert("Không đủ số dư!");
+      let d1=Math.floor(Math.random()*6)+1;
+      let d2=Math.floor(Math.random()*6)+1;
+      let d3=Math.floor(Math.random()*6)+1;
+      let sum=d1+d2+d3;
+      let result=sum>=11?"Tài":"Xỉu";
+      document.getElementById("dice-area").innerHTML=`<span class="dice">🎲${d1}</span><span class="dice">🎲${d2}</span><span class="dice">🎲${d3}</span>`;
+      let msg=`Kết quả: ${sum} => <span class="highlight">${result}</span>`;
+      if(lastGame.bet===result){ balance+=bet; msg+=" ✅ Bạn Thắng!"; }
+      else{ balance-=bet; msg+=" ❌ Bạn Thua!"; }
+      document.getElementById("result").innerHTML=msg;
+      updateAccountInfo();
+      saveData();
+    }
+
+    function deposit(){
+      let v=parseInt(document.getElementById("deposit").value);
+      if(!v||v<=0)return alert("Nhập số tiền hợp lệ!");
+      balance+=v;
+      accounts[currentUser].deposits.push(v);
+      saveData();
+      updateAccountInfo();
+      alert("Nạp thành công!");
+    }
+
+    function withdraw(){
+      let v=parseInt(document.getElementById("withdraw").value);
+      if(!v||v<=0)return alert("Nhập số tiền hợp lệ!");
+      if(v>balance)return alert("Không đủ số dư!");
+      balance-=v;
+      accounts[currentUser].withdraws.push(v);
+      saveData();
+      updateAccountInfo();
+      alert("Rút thành công!");
+    }
+
+    function showHistory(type){
+      let list=type==='deposit'?accounts[currentUser].deposits:accounts[currentUser].withdraws;
+      let ul=document.getElementById(type+'-list');
+      ul.innerHTML="";
+      list.forEach(v=>{
+        let li=document.createElement("li");
+        li.textContent=v+" VNĐ";
+        ul.appendChild(li);
+      });
+    }
+
+    function changePassword(){
+      let old=document.getElementById("old-pass").value;
+      let n=document.getElementById("new-pass").value;
+      let r=document.getElementById("re-pass").value;
+      if(accounts[currentUser].pass!==old)return alert("Sai mật khẩu hiện tại!");
+      if(n!==r)return alert("Mật khẩu nhập lại không khớp!");
+      accounts[currentUser].pass=n;
+      saveData();
+      document.getElementById("pass-msg").innerHTML="<div style='padding:10px;background:#222;border-radius:10px;color:lime'>Thay đổi mật khẩu thành công</div>";
+      setTimeout(()=>{ logout(); },2000);
+    }
+  </script>
+</body>
+</html>
